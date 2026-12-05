@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Informasi Distrik Kabupaten Merauke</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background: #0f172a;
+    }
+    header.topbar {
+      height: 56px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid #fed7aa;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 1200;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 15px;
+      min-width: 0;
+    }
+    .brand-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-orange {
+      background: linear-gradient(135deg, #ea580c, #f97316);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);
+    }
+    .btn-orange:hover { transform: translateY(-1px); background: #c2410c; }
+    .btn-outline { background: #fff7ed; color: #c2410c; border: 1px solid #fdba74; }
+    .btn-outline:hover { background: #ffedd5; }
+    .btn-gray { background: #e5e7eb; color: #1f2937; }
+    .btn-gray:hover { background: #d1d5db; }
+    .btn-mini {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fdba74;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-mini:hover { background: #ffedd5; }
+
+    .workspace {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+    aside.sidebar {
+      width: 360px;
+      max-width: 100vw;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(12px);
+      border-right: 1px solid rgba(253, 186, 116, 0.75);
+      padding: 14px;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: 6px 0 28px rgba(0, 0, 0, 0.22);
+      transition: width 0.22s ease, padding 0.22s ease, opacity 0.18s ease;
+    }
+    body.panel-closed aside.sidebar {
+      width: 0;
+      padding: 0;
+      opacity: 0;
+      overflow: hidden;
+      border-right: none;
+      pointer-events: none;
+    }
+
+    #map {
+      flex: 1;
+      height: 100%;
+    }
+
+    .leaflet-top.leaflet-left {
+      top: 46px;
+      left: 14px;
+    }
+
+    .sidebar-float-btn {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      z-index: 950;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      color: #9a3412;
+      border: 1px solid #fdba74;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+    }
+    .sidebar-float-btn:hover {
+      background: #fff7ed;
+    }
+
+    .leaflet-tile-pane {
+      filter: contrast(1.07) saturate(1.14) brightness(1.02);
+    }
+    .distrik-polygon-depth {
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.42));
+      transition: stroke-width 0.15s ease, fill-opacity 0.15s ease;
+    }
+    .gmaps-pin-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      transition: transform 0.16s ease;
+    }
+    .gmaps-pin-wrap:hover {
+      transform: translate(-50%, -106%) scale(1.08);
+      z-index: 900;
+    }
+    .gmaps-pin {
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 7px 14px rgba(0, 0, 0, 0.48), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gmaps-pin-glyph {
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      transform: rotate(45deg);
+      filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4));
+    }
+    .gmaps-pin-glyph svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+    .gmaps-pin-shadow {
+      width: 14px;
+      height: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0) 75%);
+      margin-top: 2px;
+    }
+    .gmaps-pin-label {
+      margin-top: 3px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(4px);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      white-space: nowrap;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38);
+      display: none;
+    }
+    .show-pin-labels .gmaps-pin-label,
+    .force-pin-labels .gmaps-pin-label {
+      display: block;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px !important;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28) !important;
+      border: 1px solid #fed7aa;
+      padding: 2px 4px;
+    }
+    .leaflet-popup-content {
+      margin: 10px 12px !important;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #1f2937;
+    }
+    .popup-badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: #fff;
+      margin-bottom: 5px;
+    }
+
+    .map-quick-bar {
+      position: absolute;
+      bottom: 24px;
+      right: 14px;
+      z-index: 950;
+      display: flex;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid #fed7aa;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+    }
+    .quick-pill {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #374151;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .quick-pill:hover { background: #fff7ed; color: #c2410c; }
+    .quick-pill.active {
+      background: #ea580c;
+      color: #ffffff;
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #ea580c;
+      margin: 14px 0 8px;
+    }
+    .section-title:first-child { margin-top: 0; }
+    .control-group { margin-bottom: 10px; }
+    .control-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+    .control-group select,
+    .control-group input,
+    .control-group textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #ffffff;
+    }
+    .control-group select:focus,
+    .control-group input:focus,
+    .control-group textarea:focus {
+      outline: none;
+      border-color: #ea580c;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+    }
+
+    .info-card {
+      background: linear-gradient(180deg, #fffaf5 0%, #fff7ed 100%);
+      border: 1px solid #fed7aa;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 8px;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.08);
+    }
+    .info-card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: #9a3412;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .stat-box {
+      background: #ffffff;
+      border-radius: 9px;
+      padding: 8px 9px;
+      border: 1px solid #ffedd5;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .stat-label { font-size: 11px; color: #6b7280; }
+    .stat-val { font-size: 13.5px; font-weight: 700; color: #111827; margin-top: 2px; }
+    .coord-pill {
+      background: #ffffff;
+      border: 1px solid #ffedd5;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      color: #7c2d12;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #4b5563;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #ffffff;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid #ffedd5;
+    }
+    .legend-icon {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .legend-icon svg {
+      width: 9px;
+      height: 9px;
+      display: block;
+    }
+    .info-desc { margin: 0; font-size: 12.5px; color: #4b5563; line-height: 1.45; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,.58);
+      backdrop-filter: blur(4px);
+      z-index: 2000; display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: #fff; width: 100%; max-width: 440px; border-radius: 14px;
+      padding: 18px; border-top: 4px solid #ea580c; box-shadow: 0 20px 42px rgba(0,0,0,.35);
+    }
+    .modal-card h3 { margin: 0 0 6px; font-size: 17px; }
+    .modal-hint { font-size: 12px; color: #6b7280; margin: 0 0 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .hidden { display: none !important; }
+    .list-item { padding: 7px 9px; border: 1px solid #ffedd5; border-radius: 8px; margin-bottom: 6px; font-size: 12.5px; background: #fff; }
+    .st-pending { color: #92400e; } .st-disetujui { color: #166534; } .st-ditolak { color: #991b1b; }
+
+    @media (max-width: 768px) {
+      body { overflow: auto; height: auto; }
+      .workspace { flex-direction: column; height: auto; min-height: calc(100vh - 56px); }
+      aside.sidebar {
+        width: 100%;
+        max-height: 75vh;
+        border-right: none;
+        border-bottom: 1px solid #fed7aa;
+      }
+      body.panel-closed aside.sidebar {
+        width: 100%;
+        max-height: 0;
+        padding: 0 14px;
+        opacity: 0;
+        border-bottom: none;
+      }
+      #map { height: 72vh; }
+      .map-quick-bar { bottom: 14px; right: 10px; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-title">WebGIS Informasi Distrik Kabupaten Merauke</span>
+    </div>
+    <div class="nav-actions" id="navActions">
+      <a class="btn btn-outline" href="admin.html">Portal Admin</a>
+      <a class="btn btn-orange" href="login.html">Login</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebarPanel">
+      <div class="section-title">Filter &amp; Pencarian</div>
+      <div class="control-group">
+        <label for="filterDistrik">Pilih Distrik</label>
+        <select id="filterDistrik">
+          <option value="semua">Semua Distrik</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="control-group">
+          <label for="filterKategori">Kategori</label>
+          <select id="filterKategori">
+            <option value="semua">Semua</option>
+            <option value="Kesehatan">Kesehatan</option>
+            <option value="Pendidikan">Pendidikan</option>
+            <option value="Transportasi">Transportasi</option>
+            <option value="Pemerintahan">Pemerintahan</option>
+            <option value="Umum">Umum</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="cariFasilitas">Cari Fasilitas</label>
+          <input type="text" id="cariFasilitas" placeholder="Nama / jalan..." />
+        </div>
+      </div>
+
+      <div class="section-title">Profil &amp; Informasi Distrik</div>
+      <div class="info-card" id="panelInfoDistrik">
+        <h3 id="infoNamaDistrik">Kabupaten Merauke (Semua Distrik)</h3>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-label">Jumlah Penduduk</div>
+            <div class="stat-val" id="infoPenduduk">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Luas Wilayah</div>
+            <div class="stat-val" id="infoLuas">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Kepadatan</div>
+            <div class="stat-val" id="infoKepadatan">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Fasilitas Tercatat</div>
+            <div class="stat-val" id="infoJumlahFasilitas">-</div>
+          </div>
+        </div>
+        <div class="coord-pill">
+          <span id="infoKoordinat">Koordinat klik: -</span>
+          <button type="button" class="btn-mini" id="btnSalinKoord">Salin</button>
+        </div>
+        <p class="info-desc" id="infoKeterangan">Menampilkan total keseluruhan data seluruh distrik di Kabupaten Merauke.</p>
+        <div class="legend-row" id="legendaKategori"></div>
+      </div>
+
+      <div id="sectionUsulanSidebar" class="hidden">
+        <div class="section-title">Form Usulan Masyarakat</div>
+        <p class="info-desc" style="margin-bottom:8px;">
+          Ingin mengusulkan titik fasilitas publik di distrik tertentu? Kirim form berikut untuk diverifikasi admin.
+        </p>
+        <button type="button" class="btn btn-orange" style="width:100%;justify-content:center;" id="btnBukaUsulan">
+          + Kirim Usulan Lokasi Fasilitas
+        </button>
+        <div class="section-title">Usulan Saya</div>
+        <div id="usulanSaya"></div>
+      </div>
+    </aside>
+
+    <div id="map">
+      <button type="button" class="sidebar-float-btn" id="btnTogglePanelFloat" title="Buka atau tutup panel informasi">
+        ✕ Tutup Panel
+      </button>
+      <div class="map-quick-bar" aria-label="Kontrol cepat tampilan peta">
+        <button type="button" class="quick-pill active" id="btnModeSatelit">Satelit</button>
+        <button type="button" class="quick-pill" id="btnModeJalan">Peta Jalan</button>
+        <button type="button" class="quick-pill" id="btnToggleLabel">Label Pin</button>
+        <button type="button" class="quick-pill" id="btnLokasiSaya">Lokasi Saya</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalUsulan">
+    <div class="modal-card">
+      <h3>Form Usulan Fasilitas Masyarakat</h3>
+      <p class="modal-hint">Koordinat otomatis terisi saat memilih Distrik, atau klik titik pada peta untuk menyesuaikan lokasi.</p>
+      <form id="formUsulan">
+        <div class="control-group">
+          <label for="namaPengusul">Nama Lengkap *</label>
+          <input type="text" id="namaPengusul" name="nama_pengusul" required placeholder="Nama warga / pelapor" />
+        </div>
+        <div class="control-group">
+          <label for="usulanNamaFasilitas">Nama Fasilitas Diusulkan *</label>
+          <input type="text" id="usulanNamaFasilitas" name="nama_fasilitas" required placeholder="Contoh: Posyandu Kampung ..." />
+        </div>
+        <div class="form-row">
+          <div class="control-group">
+            <label for="usulanKategori">Kategori *</label>
+            <select id="usulanKategori" name="kategori" required>
+              <option value="">-- Pilih --</option>
+              <option>Kesehatan</option>
+              <option>Pendidikan</option>
+              <option>Transportasi</option>
+              <option>Pemerintahan</option>
+              <option>Umum</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="usulanDistrik">Distrik *</label>
+            <select id="usulanDistrik" name="nama_distrik" required></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="control-group">
+            <label for="usulanLat">Latitude *</label>
+            <input type="number" step="any" id="usulanLat" name="latitude" required placeholder="-8.4989" />
+          </div>
+          <div class="control-group">
+            <label for="usulanLng">Longitude *</label>
+            <input type="number" step="any" id="usulanLng" name="longitude" required placeholder="140.4018" />
+          </div>
+        </div>
+        <div class="control-group">
+          <label for="usulanAlamat">Alamat / Lokasi</label>
+          <input type="text" id="usulanAlamat" name="alamat" placeholder="Nama jalan atau kampung" />
+        </div>
+        <div class="control-group">
+          <label for="usulanKeterangan">Keterangan</label>
+          <textarea id="usulanKeterangan" name="keterangan" rows="2" placeholder="Catatan kondisi atau kebutuhan warga"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-gray" id="btnBatalUsulan">Batal</button>
+          <button type="submit" class="btn btn-orange" id="btnKirimUsulan">Kirim Usulan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import {
+      auth,
+      db,
+      isFirebaseConfigured,
+      getUserProfile,
+      onAuthStateChanged,
+      signOut,
+      collection,
+      getDocs,
+      addDoc,
+      where,
+      query
+    } from "./js/firebase-config.js";
+
+    // ==================== AUTH UI STATE ====================
+    let currentUserProfile = null;
+    const navActions = document.getElementById("navActions");
+    const sectionUsulanSidebar = document.getElementById("sectionUsulanSidebar");
+    const inputNamaPengusul = document.getElementById("namaPengusul");
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        const profile = await getUserProfile(firebaseUser.uid);
+        const nama = profile?.nama_lengkap || firebaseUser.email || "Pengguna";
+        const role = profile?.role || "masyarakat";
+        currentUserProfile = { uid: firebaseUser.uid, nama_lengkap: nama, role };
+
+        navActions.innerHTML = `
+          <span>Halo, <strong>${escapeHtml(nama)}</strong> (${escapeHtml(role)})</span>
+          ${role === "admin" ? `<a class="btn btn-outline" href="admin.html">Portal Admin</a>` : ""}
+          <button type="button" class="btn btn-gray" id="btnLogout">Keluar</button>
+        `;
+        document.getElementById("btnLogout").addEventListener("click", async () => {
+          await signOut(auth);
+          window.location.reload();
+        });
+
+        if (role === "admin") {
+          sectionUsulanSidebar.classList.add("hidden");
+        } else {
+          sectionUsulanSidebar.classList.remove("hidden");
+          muatUsulanSaya();
+          if (inputNamaPengusul && !inputNamaPengusul.value) {
+            inputNamaPengusul.value = nama;
+          }
+        }
+      } else {
+        currentUserProfile = null;
+        navActions.innerHTML = `
+          <a class="btn btn-outline" href="admin.html">Portal Admin</a>
+          <a class="btn btn-orange" href="login.html">Login</a>
+        `;
+        sectionUsulanSidebar.classList.add("hidden");
+      }
+    });
+
+    // ==================== INISIALISASI PETA LEAFLET ====================
+    const map = L.map("map", { zoomControl: true }).setView([-8.493, 140.401], 8);
+    const btnTogglePanelFloat = document.getElementById("btnTogglePanelFloat");
+
+    function setPanelTerbuka(terbuka) {
+      document.body.classList.toggle("panel-closed", !terbuka);
+      btnTogglePanelFloat.textContent = terbuka ? "✕ Tutup Panel" : "☰ Panel Info";
+      setTimeout(() => map.invalidateSize(), 240);
+    }
+
+    btnTogglePanelFloat.addEventListener("click", () => {
+      const sedangTertutup = document.body.classList.contains("panel-closed");
+      setPanelTerbuka(sedangTertutup);
+    });
+
+    const satelitPolos = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Tiles &copy; Esri" }
+    );
+    const labelEsri = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Labels &copy; Esri", pane: "overlayPane" }
+    );
+    const satelitBerlabel = L.layerGroup([satelitPolos, labelEsri]).addTo(map);
+
+    const osmJalan = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    });
+
+    const fasilitasLayer = L.layerGroup().addTo(map);
+    L.control.layers(
+      {
+        "Satelit Berlabel (Esri)": satelitBerlabel,
+        "Peta Jalan (OSM)": osmJalan,
+        "Satelit Polos": satelitPolos
+      },
+      { "Fasilitas": fasilitasLayer }
+    ).addTo(map);
+
+    const btnModeSatelit = document.getElementById("btnModeSatelit");
+    const btnModeJalan = document.getElementById("btnModeJalan");
+    const btnToggleLabel = document.getElementById("btnToggleLabel");
+    let labelDipaksaAktif = false;
+
+    btnModeSatelit.addEventListener("click", () => {
+      if (map.hasLayer(osmJalan)) map.removeLayer(osmJalan);
+      if (!map.hasLayer(satelitBerlabel)) map.addLayer(satelitBerlabel);
+      btnModeSatelit.classList.add("active");
+      btnModeJalan.classList.remove("active");
+    });
+
+    btnModeJalan.addEventListener("click", () => {
+      if (map.hasLayer(satelitBerlabel)) map.removeLayer(satelitBerlabel);
+      if (!map.hasLayer(osmJalan)) map.addLayer(osmJalan);
+      btnModeJalan.classList.add("active");
+      btnModeSatelit.classList.remove("active");
+    });
+
+    btnToggleLabel.addEventListener("click", () => {
+      labelDipaksaAktif = !labelDipaksaAktif;
+      map.getContainer().classList.toggle("force-pin-labels", labelDipaksaAktif);
+      btnToggleLabel.classList.toggle("active", labelDipaksaAktif);
+    });
+
+    function sinkronLabelPinZoom() {
+      const mapEl = map.getContainer();
+      if (map.getZoom() >= 12) {
+        mapEl.classList.add("show-pin-labels");
+      } else {
+        mapEl.classList.remove("show-pin-labels");
+      }
+    }
+    map.on("zoomend", sinkronLabelPinZoom);
+    sinkronLabelPinZoom();
+
+    const styleNormalDistrik = {
+      color: "#fb923c",
+      weight: 2,
+      fillColor: "#f97316",
+      fillOpacity: 0.12,
+      className: "distrik-polygon-depth"
+    };
+
+    const styleAktifDistrik = {
+      color: "#fde047",
+      weight: 4,
+      fillColor: "#ea580c",
+      fillOpacity: 0.36,
+      className: "distrik-polygon-depth"
+    };
+
+    const REFERENSI_DISTRIK_MERAUKE = {
+      "animha": { penduduk: 4820, luas_km2: 1840.25 },
+      "eliki": { penduduk: 2150, luas_km2: 1925.40 },
+      "jagebob": { penduduk: 8847, luas_km2: 1715.44 },
+      "kaptel": { penduduk: 1689, luas_km2: 3445.12 },
+      "kurik": { penduduk: 14620, luas_km2: 985.60 },
+      "malind": { penduduk: 11240, luas_km2: 670.80 },
+      "merauke": { penduduk: 108450, luas_km2: 1185.30 },
+      "muyu": { penduduk: 3240, luas_km2: 2110.50 },
+      "naukenjerai": { penduduk: 2390, luas_km2: 940.75 },
+      "noggait": { penduduk: 1850, luas_km2: 2680.00 },
+      "okaba": { penduduk: 5120, luas_km2: 2340.15 },
+      "semangga": { penduduk: 16890, luas_km2: 342.90 },
+      "sota": { penduduk: 3680, luas_km2: 2890.40 },
+      "tabonji": { penduduk: 4910, luas_km2: 4780.20 },
+      "tanah miring": { penduduk: 21340, luas_km2: 1520.65 },
+      "tubang": { penduduk: 2780, luas_km2: 2190.30 },
+      "ulilin": { penduduk: 11450, luas_km2: 5120.85 },
+      "wajap": { penduduk: 2460, luas_km2: 1640.00 }
+    };
+
+    let geojsonLayer;
+    let layerDistrikByNama = {};
+    let semuaNamaDistrikGeo = [];
+    let dataDistrikDB = {};
+    let semuaFasilitasCache = [];
+    let geojsonPropsByDistrik = {};
+    let centroidDistrik = {};
+    let koordinatTerakhirByDistrik = {};
+    let koordinatAktifTerakhir = "";
+    let distrikTerpilihSaatIni = "semua";
+    let modePilihLokasiUsulan = false;
+    let jumlahFasilitasTerfilterSaatIni = null;
+
+    const selectDistrik = document.getElementById("filterDistrik");
+    const selectKategori = document.getElementById("filterKategori");
+    const inputCari = document.getElementById("cariFasilitas");
+    const selectUsulanDistrik = document.getElementById("usulanDistrik");
+    const inputUsulanLat = document.getElementById("usulanLat");
+    const inputUsulanLng = document.getElementById("usulanLng");
+    const modalUsulan = document.getElementById("modalUsulan");
+    const formUsulan = document.getElementById("formUsulan");
+
+    function normalisasiKeyDistrik(nama) {
+      return String(nama || "")
+        .replace(/^distrik\s+/i, "")
+        .trim()
+        .toLowerCase();
+    }
+
+    function cariDataFirestoreDistrik(namaDistrik) {
+      if (dataDistrikDB[namaDistrik]) return dataDistrikDB[namaDistrik];
+      const target = normalisasiKeyDistrik(namaDistrik);
+      for (const [k, v] of Object.entries(dataDistrikDB)) {
+        if (normalisasiKeyDistrik(k) === target) return v;
+      }
+      return {};
+    }
+
+    function parseAngkaPositif(val) {
+      if (val == null || val === "") return null;
+      if (typeof val === "number") return Number.isFinite(val) && val > 0 ? val : null;
+      const cleaned = String(val).replace(/\s+/g, "").replace(/\./g, "").replace(",", ".");
+      const num = Number(cleaned);
+      return Number.isFinite(num) && num > 0 ? num : null;
+    }
+
+    function hitungKepadatan(penduduk, luasKm2) {
+      const p = parseAngkaPositif(penduduk);
+      const l = parseAngkaPositif(luasKm2);
+      if (p === null || l === null) return 0;
+      return Number((p / l).toFixed(2));
+    }
+
+    function ekstrakStatistikDistrik(namaDistrik, fallbackProps = null) {
+      const dbInfo = cariDataFirestoreDistrik(namaDistrik);
+      const props = fallbackProps || geojsonPropsByDistrik[namaDistrik] || {};
+      const ref = REFERENSI_DISTRIK_MERAUKE[normalisasiKeyDistrik(namaDistrik)] || {
+        penduduk: 4500,
+        luas_km2: 1650.00
+      };
+
+      const penduduk = parseAngkaPositif(dbInfo.penduduk)
+        ?? parseAngkaPositif(props.Penduduk)
+        ?? parseAngkaPositif(props.penduduk)
+        ?? parseAngkaPositif(props.JML_PDDK)
+        ?? ref.penduduk;
+
+      const luas = parseAngkaPositif(dbInfo.luas_km2)
+        ?? parseAngkaPositif(props.Luas)
+        ?? parseAngkaPositif(props.luas)
+        ?? parseAngkaPositif(props.LUAS_KM2)
+        ?? ref.luas_km2;
+
+      const kepadatan = hitungKepadatan(penduduk, luas);
+
+      const ket = dbInfo.keterangan
+        || props.Keterangan
+        || props.keterangan
+        || `Informasi administratif dan sebaran fasilitas di Distrik ${namaDistrik}, Kabupaten Merauke.`;
+
+      return { penduduk, luas, kepadatan, ket };
+    }
+
+    function sorotDistrikAktif(namaDistrik) {
+      distrikTerpilihSaatIni = namaDistrik || "semua";
+      if (!geojsonLayer) return;
+
+      const targetKey = normalisasiKeyDistrik(distrikTerpilihSaatIni);
+      Object.entries(layerDistrikByNama).forEach(([nama, lyr]) => {
+        if (distrikTerpilihSaatIni !== "semua" && (nama === distrikTerpilihSaatIni || normalisasiKeyDistrik(nama) === targetKey)) {
+          lyr.setStyle(styleAktifDistrik);
+          if (lyr.bringToFront) lyr.bringToFront();
+        } else {
+          lyr.setStyle(styleNormalDistrik);
+        }
+      });
+    }
+
+    const IKON_KATEGORI = {
+      Kesehatan: {
+        label: "Kesehatan",
+        warna: "#dc2626",
+        svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>`
+      },
+      Pendidikan: {
+        label: "Pendidikan",
+        warna: "#2563eb",
+        svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3L1 8.5l11 5.5 9-4.5V17h2V8.5L12 3zm0 13.2L5.5 13v4.3c0 1.8 2.9 3.2 6.5 3.2s6.5-1.4 6.5-3.2V13L12 16.2z"/></svg>`
+      },
+      Transportasi: {
+        label: "Transportasi",
+        warna: "#d97706",
+        svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-4.4 0-8 .5-8 4v9.5C4 17.4 5.6 19 7.5 19L6 20.5v.5h2.2l2-2h3.6l2 2H18v-.5L16.5 19c1.9 0 3.5-1.6 3.5-3.5V6c0-3.5-3.6-4-8-4zM7.5 16.5c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5S9 14.2 9 15s-.7 1.5-1.5 1.5zm3.5-5H6V6h5v5.5zm2 0V6h5v5.5h-5zm3.5 5c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5z"/></svg>`
+      },
+      Pemerintahan: {
+        label: "Pemerintahan",
+        warna: "#7c3aed",
+        svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-3v-7h-2v7h-3v-7h-2v7H7v-7H5z"/></svg>`
+      },
+      Umum: {
+        label: "Umum",
+        warna: "#ea580c",
+        svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`
+      }
+    };
+
+    function metaKategori(kategori) {
+      const k = (kategori || "").toLowerCase();
+      if (k.includes("kesehatan")) return IKON_KATEGORI.Kesehatan;
+      if (k.includes("pendidikan")) return IKON_KATEGORI.Pendidikan;
+      if (k.includes("transport")) return IKON_KATEGORI.Transportasi;
+      if (k.includes("pemerintah")) return IKON_KATEGORI.Pemerintahan;
+      return IKON_KATEGORI.Umum;
+    }
+
+    function renderLegendaKategori() {
+      const el = document.getElementById("legendaKategori");
+      if (!el) return;
+      el.innerHTML = Object.values(IKON_KATEGORI).map((item) => `
+        <span class="legend-item">
+          <span class="legend-icon" style="background:${item.warna};">${item.svg}</span>
+          ${item.label}
+        </span>
+      `).join("");
+    }
+    renderLegendaKategori();
+
+    function buatPinGoogleMaps(namaFasilitas, kategori) {
+      const { warna, svg } = metaKategori(kategori);
+      const labelAman = escapeHtml(namaFasilitas);
+      return L.divIcon({
+        className: "",
+        iconSize: [0, 0],
+        popupAnchor: [0, -38],
+        html: `
+          <div class="gmaps-pin-wrap">
+            <div class="gmaps-pin" style="background:linear-gradient(145deg, ${warna}, #111827 240%);">
+              <span class="gmaps-pin-glyph">${svg}</span>
+            </div>
+            <div class="gmaps-pin-shadow"></div>
+            <div class="gmaps-pin-label">${labelAman}</div>
+          </div>
+        `
+      });
+    }
+
+    window.salinKoordinat = function(teks) {
+      if (!teks) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(teks).catch(() => {});
+      }
+      alert(`Koordinat disalin: ${teks}`);
+    };
+
+    document.getElementById("btnSalinKoord").addEventListener("click", () => {
+      if (!koordinatAktifTerakhir) {
+        alert("Klik salah satu titik di peta terlebih dahulu.");
+        return;
+      }
+      window.salinKoordinat(koordinatAktifTerakhir);
+    });
+
+    function isiKoordinatUsulanDariDistrik(namaDistrik) {
+      if (!inputUsulanLat || !inputUsulanLng) return;
+      const { titik } = cariLayerDanTitikDistrik(namaDistrik);
+      if (!titik) return;
+      const offsetLat = (Math.random() - 0.5) * 0.02;
+      const offsetLng = (Math.random() - 0.5) * 0.02;
+      inputUsulanLat.value = (titik.lat + offsetLat).toFixed(6);
+      inputUsulanLng.value = (titik.lng + offsetLng).toFixed(6);
+    }
+
+    function cariLayerDanTitikDistrik(namaDistrik) {
+      if (!namaDistrik || namaDistrik === "semua") return { layer: null, titik: null, namaAsli: namaDistrik };
+
+      let layer = layerDistrikByNama[namaDistrik] || null;
+      let namaAsli = namaDistrik;
+
+      if (!layer) {
+        const target = normalisasiKeyDistrik(namaDistrik);
+        for (const [k, lyr] of Object.entries(layerDistrikByNama)) {
+          if (normalisasiKeyDistrik(k) === target) {
+            layer = lyr;
+            namaAsli = k;
+            break;
+          }
+        }
+      }
+
+      let titik = centroidDistrik[namaAsli] || centroidDistrik[namaDistrik] || null;
+
+      if (!titik && layer && typeof layer.getBounds === "function" && layer.getBounds().isValid()) {
+        const c = layer.getBounds().getCenter();
+        titik = { lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)) };
+      }
+
+      return { layer, titik, namaAsli };
+    }
+
+    function formatPopupDistrik(namaDistrik, coordStr, fallbackProps = null) {
+      const { penduduk, luas, kepadatan } = ekstrakStatistikDistrik(namaDistrik, fallbackProps);
+      return `
+        <span class="popup-badge" style="background:#ea580c;">Wilayah Distrik</span><br>
+        <strong style="font-size:14px;">Distrik ${escapeHtml(namaDistrik)}</strong><br>
+        Penduduk: <strong>${penduduk.toLocaleString("id-ID")} jiwa</strong><br>
+        Luas: <strong>${luas.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km²</strong><br>
+        Kepadatan: <strong>${kepadatan.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jiwa/km²</strong><br>
+        Koordinat: <code>${coordStr}</code>
+      `;
+    }
+
+    function tampilkanPopupDistrikOtomatis(namaDistrik, fallbackProps = null) {
+      map.closePopup();
+      if (!namaDistrik || namaDistrik === "semua") return;
+
+      const { layer, titik, namaAsli } = cariLayerDanTitikDistrik(namaDistrik);
+      if (!titik) return;
+
+      const lat = Number(titik.lat);
+      const lng = Number(titik.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const coordStr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      const props = fallbackProps || geojsonPropsByDistrik[namaAsli] || geojsonPropsByDistrik[namaDistrik] || null;
+      const htmlPopup = formatPopupDistrik(namaAsli, coordStr, props);
+
+      const popup = L.popup({ autoPan: true, closeButton: true })
+        .setLatLng([lat, lng])
+        .setContent(htmlPopup);
+
+      if (layer && typeof layer.bindPopup === "function") {
+        layer.bindPopup(htmlPopup);
+      }
+      popup.openOn(map);
+    }
+
+    function updatePanelInfoDistrik(namaDistrik, fallbackProps = null, jumlahFasilitas = null, coordText = null) {
+      if (coordText) koordinatAktifTerakhir = coordText;
+
+      if (!namaDistrik || namaDistrik === "semua") {
+        const daftarUnik = new Map();
+        [...semuaNamaDistrikGeo, ...Object.keys(dataDistrikDB)].forEach((nama) => {
+          const key = normalisasiKeyDistrik(nama);
+          if (key && !daftarUnik.has(key)) {
+            daftarUnik.set(key, nama);
+          }
+        });
+
+        let totalPenduduk = 0;
+        let totalLuas = 0;
+
+        daftarUnik.forEach((nama) => {
+          const st = ekstrakStatistikDistrik(nama);
+          totalPenduduk += st.penduduk;
+          totalLuas += st.luas;
+        });
+
+        const kepadatanTotal = hitungKepadatan(totalPenduduk, totalLuas);
+        const totalFas = jumlahFasilitas ?? jumlahFasilitasTerfilterSaatIni ?? semuaFasilitasCache.length;
+
+        document.getElementById("infoNamaDistrik").textContent =
+          `Kabupaten Merauke (${daftarUnik.size} Distrik)`;
+        document.getElementById("infoPenduduk").textContent =
+          `${totalPenduduk.toLocaleString("id-ID")} jiwa`;
+        document.getElementById("infoLuas").textContent =
+          `${totalLuas.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km²`;
+        document.getElementById("infoKepadatan").textContent =
+          `${kepadatanTotal.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jiwa/km²`;
+        document.getElementById("infoJumlahFasilitas").textContent = `${totalFas} unit`;
+        document.getElementById("infoKoordinat").textContent =
+          koordinatAktifTerakhir ? `Koordinat klik: ${koordinatAktifTerakhir}` : "Koordinat klik: -";
+        document.getElementById("infoKeterangan").textContent =
+          `Total keseluruhan seluruh distrik di Kabupaten Merauke (penduduk, luas wilayah, kepadatan otomatis, dan seluruh fasilitas tercatat).`;
+        return;
+      }
+
+      const { penduduk, luas, kepadatan, ket } = ekstrakStatistikDistrik(namaDistrik, fallbackProps);
+      const jmlFas = jumlahFasilitas ?? (
+        jumlahFasilitasTerfilterSaatIni ?? semuaFasilitasCache.filter(
+          (f) => normalisasiKeyDistrik(f.nama_distrik) === normalisasiKeyDistrik(namaDistrik)
+        ).length
+      );
+
+      const coordTampil = coordText || koordinatTerakhirByDistrik[namaDistrik] || koordinatAktifTerakhir || "";
+
+      document.getElementById("infoNamaDistrik").textContent = `Distrik ${namaDistrik}`;
+      document.getElementById("infoPenduduk").textContent = `${penduduk.toLocaleString("id-ID")} jiwa`;
+      document.getElementById("infoLuas").textContent = `${luas.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km²`;
+      document.getElementById("infoKepadatan").textContent = `${kepadatan.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jiwa/km²`;
+      document.getElementById("infoJumlahFasilitas").textContent = `${jmlFas} unit`;
+      document.getElementById("infoKoordinat").textContent =
+        coordTampil ? `Koordinat klik: ${coordTampil}` : "Koordinat klik: -";
+      document.getElementById("infoKeterangan").textContent = ket;
+    }
+
+    // ==================== GEOJSON DISTRIK MERAUKE ====================
+    fetch("distrik_merauke.geojson")
+      .then((res) => res.json())
+      .then((geo) => {
+        const namaSet = new Set();
+
+        geojsonLayer = L.geoJSON(geo, {
+          style: () => styleNormalDistrik,
+          onEachFeature: (feature, layer) => {
+            const props = feature.properties || {};
+            const nama = props.WADMKC || props.NAMOBJ || props.wadmkc || "Distrik";
+            namaSet.add(nama);
+            geojsonPropsByDistrik[nama] = props;
+            layerDistrikByNama[nama] = layer;
+
+            if (layer.getBounds && layer.getBounds().isValid()) {
+              let targetBounds = layer.getBounds();
+              if (typeof layer.getLayers === "function") {
+                const subLayers = layer.getLayers();
+                let maxArea = -1;
+                subLayers.forEach((sub) => {
+                  if (sub.getBounds && sub.getBounds().isValid()) {
+                    const b = sub.getBounds();
+                    const area = Math.abs(b.getNorth() - b.getSouth()) * Math.abs(b.getEast() - b.getWest());
+                    if (area > maxArea) {
+                      maxArea = area;
+                      targetBounds = b;
+                    }
+                  }
+                });
+              }
+              const center = targetBounds.getCenter();
+              centroidDistrik[nama] = {
+                lat: Number(center.lat.toFixed(6)),
+                lng: Number(center.lng.toFixed(6))
+              };
+            }
+
+            layer.on("mouseover", () => {
+              if (distrikTerpilihSaatIni !== nama) {
+                layer.setStyle({ weight: 3, fillOpacity: 0.25 });
+              }
+            });
+            layer.on("mouseout", () => {
+              if (distrikTerpilihSaatIni !== nama) {
+                layer.setStyle(styleNormalDistrik);
+              }
+            });
+
+            layer.on("click", (e) => {
+              const lat = e.latlng.lat.toFixed(6);
+              const lng = e.latlng.lng.toFixed(6);
+              const coordStr = `${lat}, ${lng}`;
+              koordinatTerakhirByDistrik[nama] = coordStr;
+              koordinatAktifTerakhir = coordStr;
+
+              if (modePilihLokasiUsulan) {
+                modePilihLokasiUsulan = false;
+                map.getContainer().style.cursor = "";
+                if (selectUsulanDistrik) selectUsulanDistrik.value = nama;
+                if (inputUsulanLat) inputUsulanLat.value = lat;
+                if (inputUsulanLng) inputUsulanLng.value = lng;
+                modalUsulan.classList.add("show");
+                return;
+              }
+
+              if ([...selectDistrik.options].some((o) => o.value === nama)) {
+                selectDistrik.value = nama;
+              }
+              sorotDistrikAktif(nama);
+              renderFasilitas();
+              updatePanelInfoDistrik(nama, props, null, coordStr);
+
+              layer.bindPopup(formatPopupDistrik(nama, coordStr, props)).openPopup(e.latlng);
+            });
+          }
+        }).addTo(map);
+
+        semuaNamaDistrikGeo = [...namaSet].sort((a, b) => a.localeCompare(b, "id"));
+
+        selectDistrik.innerHTML = `<option value="semua">Semua Distrik</option>`;
+        selectUsulanDistrik.innerHTML = "";
+        semuaNamaDistrikGeo.forEach((nama) => {
+          const opt1 = document.createElement("option");
+          opt1.value = nama;
+          opt1.textContent = nama;
+          selectDistrik.appendChild(opt1);
+
+          const opt2 = document.createElement("option");
+          opt2.value = nama;
+          opt2.textContent = nama;
+          selectUsulanDistrik.appendChild(opt2);
+        });
+
+        if (geojsonLayer.getBounds().isValid()) {
+          map.fitBounds(geojsonLayer.getBounds(), { padding: [16, 16] });
+        }
+
+        updatePanelInfoDistrik("semua");
+        muatDataFirestore();
+      })
+      .catch((err) => {
+        console.error("Gagal memuat GeoJSON:", err);
+        muatDataFirestore();
+      });
+
+    // ==================== DATA FIRESTORE (DISTRIK & FASILITAS) ====================
+    async function muatDataFirestore() {
+      if (!isFirebaseConfigured || !db) {
+        renderFasilitas();
+        updatePanelInfoDistrik(selectDistrik.value);
+        return;
+      }
+
+      try {
+        const [disSnap, fasSnap] = await Promise.all([
+          getDocs(collection(db, "distrik")),
+          getDocs(collection(db, "fasilitas"))
+        ]);
+
+        dataDistrikDB = {};
+        disSnap.forEach((d) => {
+          const item = d.data();
+          if (item.nama_distrik) {
+            dataDistrikDB[item.nama_distrik] = item;
+          }
+        });
+
+        semuaFasilitasCache = [];
+        fasSnap.forEach((d) => {
+          semuaFasilitasCache.push({ id: d.id, ...d.data() });
+        });
+
+        renderFasilitas();
+        updatePanelInfoDistrik(selectDistrik.value);
+        if (selectDistrik.value && selectDistrik.value !== "semua") {
+          tampilkanPopupDistrikOtomatis(selectDistrik.value);
+        }
+      } catch (err) {
+        console.error("Gagal memuat data Firestore:", err);
+      }
+    }
+
+    function renderFasilitas() {
+      fasilitasLayer.clearLayers();
+
+      const dFilter = selectDistrik.value;
+      const kFilter = selectKategori.value;
+      const qFilter = (inputCari.value || "").trim().toLowerCase();
+
+      const hasil = semuaFasilitasCache.filter((f) => {
+        const cocokDistrik = dFilter === "semua" || normalisasiKeyDistrik(f.nama_distrik) === normalisasiKeyDistrik(dFilter);
+        const cocokKategori = kFilter === "semua" || (f.kategori || "").toLowerCase() === kFilter.toLowerCase();
+        const cocokCari = !qFilter ||
+          (f.nama_fasilitas || "").toLowerCase().includes(qFilter) ||
+          (f.alamat || "").toLowerCase().includes(qFilter) ||
+          (f.keterangan || "").toLowerCase().includes(qFilter);
+        return cocokDistrik && cocokKategori && cocokCari;
+      });
+
+      jumlahFasilitasTerfilterSaatIni = hasil.length;
+
+      hasil.forEach((f) => {
+        const lat = Number(f.latitude);
+        const lng = Number(f.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const { warna } = metaKategori(f.kategori);
+        const marker = L.marker([lat, lng], {
+          icon: buatPinGoogleMaps(f.nama_fasilitas, f.kategori)
+        }).addTo(fasilitasLayer);
+
+        marker.bindPopup(`
+          <span class="popup-badge" style="background:${warna};">${escapeHtml(f.kategori || "Fasilitas")}</span><br>
+          <strong style="font-size:13.5px;">${escapeHtml(f.nama_fasilitas)}</strong><br>
+          Distrik: ${escapeHtml(f.nama_distrik || "-")}<br>
+          ${f.alamat ? `Alamat: ${escapeHtml(f.alamat)}<br>` : ""}
+          ${f.telepon ? `Telepon: ${escapeHtml(f.telepon)}<br>` : ""}
+          ${f.jam_operasional ? `Jam Operasional: ${escapeHtml(f.jam_operasional)}<br>` : ""}
+          ${f.keterangan ? `Ket: ${escapeHtml(f.keterangan)}<br>` : ""}
+          Koordinat: <code>${lat.toFixed(6)}, ${lng.toFixed(6)}</code>
+        `);
+
+        marker.on("click", () => {
+          const coordStr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+          koordinatAktifTerakhir = coordStr;
+          if (f.nama_distrik) {
+            koordinatTerakhirByDistrik[f.nama_distrik] = coordStr;
+            sorotDistrikAktif(f.nama_distrik);
+            updatePanelInfoDistrik(f.nama_distrik, null, null, coordStr);
+          }
+        });
+      });
+
+      updatePanelInfoDistrik(selectDistrik.value, null, hasil.length);
+    }
+
+    selectDistrik.addEventListener("change", () => {
+      const val = selectDistrik.value;
+      sorotDistrikAktif(val);
+      renderFasilitas();
+      updatePanelInfoDistrik(val);
+
+      if (val === "semua") {
+        map.closePopup();
+        if (geojsonLayer?.getBounds?.().isValid()) {
+          map.fitBounds(geojsonLayer.getBounds(), { padding: [16, 16] });
+        }
+        return;
+      }
+
+      const { layer } = cariLayerDanTitikDistrik(val);
+      let sudahMuncul = false;
+      const bukaSekali = () => {
+        if (sudahMuncul) return;
+        sudahMuncul = true;
+        tampilkanPopupDistrikOtomatis(val);
+      };
+
+      if (layer?.getBounds?.().isValid()) {
+        map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+        map.once("moveend", bukaSekali);
+        setTimeout(bukaSekali, 450);
+      } else {
+        bukaSekali();
+      }
+    });
+    selectKategori.addEventListener("change", renderFasilitas);
+    inputCari.addEventListener("input", renderFasilitas);
+
+    // ==================== LOKASI SAYA ====================
+    document.getElementById("btnLokasiSaya").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        alert("Browser tidak mendukung geolokasi.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const coordStr = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+          koordinatAktifTerakhir = coordStr;
+          document.getElementById("infoKoordinat").textContent = `Koordinat klik: ${coordStr}`;
+          map.setView([latitude, longitude], 14);
+          L.circleMarker([latitude, longitude], { radius: 8, color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.7 })
+            .addTo(map)
+            .bindPopup(`Lokasi Anda saat ini:<br><code>${coordStr}</code>`)
+            .openPopup();
+        },
+        () => alert("Tidak dapat mengambil lokasi saat ini. Pastikan izin lokasi aktif.")
+      );
+    });
+
+    // ==================== USULAN MASYARAKAT ====================
+    document.getElementById("btnBukaUsulan").addEventListener("click", () => {
+      if (!currentUserProfile) {
+        alert("Silakan login terlebih dahulu untuk mengirim usulan lokasi fasilitas.");
+        window.location.href = "login.html?redirect=index.html";
+        return;
+      }
+      if (inputNamaPengusul && !inputNamaPengusul.value) {
+        inputNamaPengusul.value = currentUserProfile.nama_lengkap || "";
+      }
+      if (selectUsulanDistrik && (!inputUsulanLat.value || !inputUsulanLng.value)) {
+        if (selectDistrik.value && selectDistrik.value !== "semua") {
+          selectUsulanDistrik.value = selectDistrik.value;
+        }
+        isiKoordinatUsulanDariDistrik(selectUsulanDistrik.value);
+      }
+      modalUsulan.classList.add("show");
+    });
+
+    document.getElementById("btnBatalUsulan").addEventListener("click", () => {
+      modalUsulan.classList.remove("show");
+    });
+
+    selectUsulanDistrik.addEventListener("change", (e) => {
+      if (e.target.value) {
+        isiKoordinatUsulanDariDistrik(e.target.value);
+      }
+    });
+
+    map.on("click", (e) => {
+      const coordStr = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+      koordinatAktifTerakhir = coordStr;
+      document.getElementById("infoKoordinat").textContent = `Koordinat klik: ${coordStr}`;
+
+      if (!modePilihLokasiUsulan) return;
+      modePilihLokasiUsulan = false;
+      map.getContainer().style.cursor = "";
+      inputUsulanLat.value = e.latlng.lat.toFixed(6);
+      inputUsulanLng.value = e.latlng.lng.toFixed(6);
+      modalUsulan.classList.add("show");
+    });
+
+    formUsulan.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUserProfile) {
+        alert("Anda harus login untuk mengirim usulan.");
+        return;
+      }
+
+      const btn = document.getElementById("btnKirimUsulan");
+      btn.disabled = true;
+
+      try {
+        const payload = {
+          user_id: currentUserProfile.uid,
+          nama_pengusul: document.getElementById("namaPengusul").value.trim(),
+          nama_fasilitas: document.getElementById("usulanNamaFasilitas").value.trim(),
+          kategori: document.getElementById("usulanKategori").value.trim(),
+          nama_distrik: document.getElementById("usulanDistrik").value.trim(),
+          latitude: Number(document.getElementById("usulanLat").value),
+          longitude: Number(document.getElementById("usulanLng").value),
+          alamat: document.getElementById("usulanAlamat").value.trim(),
+          keterangan: document.getElementById("usulanKeterangan").value.trim(),
+          status: "pending",
+          created_at: new Date().toISOString()
+        };
+
+        await addDoc(collection(db, "usulan_fasilitas"), payload);
+        alert("Usulan berhasil dikirim dan menunggu verifikasi admin.");
+        formUsulan.reset();
+        modalUsulan.classList.remove("show");
+        muatUsulanSaya();
+      } catch (err) {
+        alert("Gagal mengirim usulan: " + (err.message || err.code));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    async function muatUsulanSaya() {
+      const container = document.getElementById("usulanSaya");
+      if (!currentUserProfile || currentUserProfile.role === "admin" || !container) return;
+
+      try {
+        const q = query(
+          collection(db, "usulan_fasilitas"),
+          where("user_id", "==", currentUserProfile.uid)
+        );
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        if (!items.length) {
+          container.innerHTML = `<div class="list-item">Belum ada usulan yang dikirim.</div>`;
+          return;
+        }
+
+        container.innerHTML = items.map((u) => {
+          const st = u.status || "pending";
+          return `
+            <div class="list-item">
+              <strong>${escapeHtml(u.nama_fasilitas)}</strong> (${escapeHtml(u.kategori || "-")})<br>
+              <span style="color:#6b7280;">Distrik ${escapeHtml(u.nama_distrik || "-")}</span> —
+              <strong class="st-${escapeHtml(st)}">${escapeHtml(st)}</strong>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        console.error("Gagal memuat usulan saya:", err);
+      }
+    }
+  </script>
+</body>
+</html>

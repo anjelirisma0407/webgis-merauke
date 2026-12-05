@@ -1,0 +1,1269 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel CRUD Admin - WebGIS Merauke</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", sans-serif;
+        background: #fff7ed;
+        color: #1f2937;
+      }
+      header {
+        background: #ffffff;
+        border-bottom: 2px solid #fdba74;
+        padding: 12px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        position: sticky;
+        top: 0;
+        z-index: 500;
+      }
+      .container {
+        max-width: 1280px;
+        margin: 18px auto;
+        padding: 0 16px 44px;
+      }
+      .stats-bar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .stat-card {
+        background: #ffffff;
+        border: 1px solid #fed7aa;
+        border-left: 4px solid #ea580c;
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+      .stat-label {
+        font-size: 12px;
+        color: #6b7280;
+      }
+      .stat-num {
+        font-size: 20px;
+        font-weight: 700;
+        color: #9a3412;
+        margin-top: 2px;
+      }
+
+      .tabs-nav {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .tab-btn {
+        background: #ffffff;
+        color: #9a3412;
+        border: 1px solid #fdba74;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tab-btn.active {
+        background: #ea580c;
+        color: #ffffff;
+        border-color: #ea580c;
+      }
+
+      .card {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 20px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+        border-top: 4px solid #ea580c;
+      }
+      .card.hidden-section {
+        display: none;
+      }
+
+      .split-layout {
+        display: grid;
+        grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+      .form-box {
+        background: #fffaf5;
+        border: 1px solid #ffedd5;
+        border-radius: 10px;
+        padding: 14px;
+        position: sticky;
+        top: 76px;
+      }
+      .table-box {
+        overflow-x: auto;
+      }
+
+      h2 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        color: #9a3412;
+      }
+      h3 {
+        margin: 0 0 10px;
+        font-size: 14px;
+        color: #9a3412;
+      }
+      .hint-inline {
+        font-size: 12px;
+        color: #7c2d12;
+        margin: 0 0 12px;
+        line-height: 1.45;
+      }
+      .grid-form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .full-col {
+        grid-column: 1 / -1;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #374151;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 7px;
+        font-size: 13px;
+        font-family: inherit;
+        background: #fff;
+      }
+      .form-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .btn {
+        border: none;
+        border-radius: 7px;
+        padding: 7px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+      }
+      .btn-orange {
+        background: #ea580c;
+        color: #fff;
+      }
+      .btn-orange:hover {
+        background: #c2410c;
+      }
+      .btn-gray {
+        background: #e5e7eb;
+        color: #1f2937;
+      }
+      .btn-warn {
+        background: #f59e0b;
+        color: #111827;
+      }
+      .btn-danger {
+        background: #dc2626;
+        color: #fff;
+      }
+      .btn-ok {
+        background: #16a34a;
+        color: #fff;
+      }
+      .btn-sm {
+        padding: 5px 9px;
+        font-size: 11.5px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid #fed7aa;
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: middle;
+      }
+      th {
+        background: #fff7ed;
+        color: #9a3412;
+        white-space: nowrap;
+      }
+      .aksi-group {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .badge {
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-block;
+      }
+      .pending {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .disetujui {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ditolak {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+
+      .toolbar-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      .auth-overlay {
+        position: fixed;
+        inset: 0;
+        background: #fff7ed;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        padding: 20px;
+      }
+      .auth-box {
+        background: #fff;
+        padding: 28px;
+        border-radius: 12px;
+        border-top: 5px solid #ea580c;
+        max-width: 440px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+      }
+      .auth-box a {
+        display: inline-block;
+        margin-top: 14px;
+        background: #ea580c;
+        color: #fff;
+        padding: 8px 14px;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 960px) {
+        .split-layout {
+          grid-template-columns: 1fr;
+        }
+        .form-box {
+          position: static;
+        }
+        .grid-form {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="auth-overlay" id="authGuardOverlay">
+      <div class="auth-box" id="authGuardBox">
+        <h2>Memeriksa Hak Akses...</h2>
+        <p>Sedang memverifikasi sesi administrator Anda.</p>
+      </div>
+    </div>
+
+    <header>
+      <div><strong>Panel CRUD Administrator</strong> — <span id="adminNamaHeader">Admin</span></div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <a class="btn btn-gray" href="index.html">Lihat Peta Publik</a>
+        <button type="button" class="btn btn-danger" id="btnLogoutAdmin">Logout</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="stats-bar">
+        <div class="stat-card">
+          <div class="stat-label">Total Fasilitas</div>
+          <div class="stat-num" id="statTotalFasilitas">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Distrik</div>
+          <div class="stat-num" id="statTotalDistrik">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Usulan Warga Menunggu</div>
+          <div class="stat-num" id="statPendingUsulan">0</div>
+        </div>
+      </div>
+
+      <div class="tabs-nav" role="tablist">
+        <button type="button" class="tab-btn active" data-target="sec-fasilitas">CRUD Fasilitas</button>
+        <button type="button" class="tab-btn" data-target="sec-distrik" id="tabBtnDistrik">CRUD Distrik</button>
+        <button type="button" class="tab-btn" data-target="sec-usulan" id="tabBtnUsulan">Usulan Masyarakat (0)</button>
+        <button type="button" class="tab-btn" data-target="sec-user">Pengguna</button>
+      </div>
+
+      <!-- CRUD FASILITAS -->
+      <div class="card crud-section" id="sec-fasilitas">
+        <h2>CRUD Data Fasilitas</h2>
+        <p class="hint-inline">Pilih <strong>Distrik</strong> agar <strong>Latitude</strong> &amp; <strong>Longitude</strong> terisi otomatis dari titik tengah wilayah distrik di GeoJSON, lalu kelola datanya pada tabel di samping.</p>
+
+        <div class="split-layout">
+          <div class="form-box">
+            <h3 id="judulFormFas">Form Tambah / Edit Fasilitas</h3>
+            <form id="formFasilitasAdmin">
+              <input type="hidden" name="id" id="fasId" />
+              <div class="grid-form">
+                <div class="full-col">
+                  <label>Nama Fasilitas *</label>
+                  <input type="text" name="nama_fasilitas" id="fasNama" required placeholder="RSUD / Puskesmas / Sekolah" />
+                </div>
+                <div>
+                  <label>Kategori *</label>
+                  <select name="kategori" id="fasKategori" required>
+                    <option value="">-- Pilih --</option>
+                    <option>Kesehatan</option>
+                    <option>Pendidikan</option>
+                    <option>Transportasi</option>
+                    <option>Pemerintahan</option>
+                    <option>Umum</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Distrik *</label>
+                  <select name="nama_distrik" id="fasDistrik" required>
+                    <option value="">-- Pilih Distrik --</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Latitude *</label>
+                  <input type="number" step="any" name="latitude" id="fasLat" required placeholder="Otomatis terisi..." />
+                </div>
+                <div>
+                  <label>Longitude *</label>
+                  <input type="number" step="any" name="longitude" id="fasLng" required placeholder="Otomatis terisi..." />
+                </div>
+                <div class="full-col">
+                  <label>Alamat</label>
+                  <input type="text" name="alamat" id="fasAlamat" placeholder="Jl. ..." />
+                </div>
+                <div class="full-col">
+                  <label>Keterangan</label>
+                  <input type="text" name="keterangan" id="fasKet" placeholder="Keterangan tambahan" />
+                </div>
+                <div>
+                  <label>Telepon</label>
+                  <input type="text" id="fasTelp" placeholder="0971-xxxxxx" />
+                </div>
+                <div>
+                  <label>Jam Operasional</label>
+                  <input type="text" id="fasJam" placeholder="08.00 - 16.00" />
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-orange" id="btnSimpanFas">Simpan Fasilitas</button>
+                <button type="button" class="btn btn-gray" id="btnResetFas">Reset</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-box">
+            <div class="toolbar-row">
+              <input type="text" id="cariFasAdmin" placeholder="Cari nama / kategori / distrik..." style="flex: 1; min-width: 180px" />
+              <button type="button" class="btn btn-gray" id="btnExportFas">Ekspor CSV</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Fasilitas</th>
+                  <th>Kategori</th>
+                  <th>Distrik</th>
+                  <th>Koordinat</th>
+                  <th>Alamat</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyFasilitas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRUD PROFIL & STATISTIK DISTRIK -->
+      <div class="card crud-section hidden-section" id="sec-distrik">
+        <h2>CRUD Informasi &amp; Statistik Distrik</h2>
+        <p class="hint-inline">
+          Seluruh distrik otomatis terisi jumlah penduduk, luas wilayah, dan <strong>kepadatan otomatis (jiwa/km²)</strong>. Klik <strong>Edit</strong> untuk mengubah data distrik mana pun lalu simpan ke database, atau tambah distrik baru
+          lewat form.
+        </p>
+
+        <div class="split-layout">
+          <div class="form-box">
+            <h3 id="judulFormDis">Form Tambah / Edit Distrik</h3>
+            <form id="formDistrikAdmin">
+              <input type="hidden" name="id" id="disId" />
+              <div class="grid-form">
+                <div class="full-col">
+                  <label>Nama Distrik *</label>
+                  <input type="text" name="nama_distrik" id="disNama" required placeholder="Contoh: Merauke" />
+                </div>
+                <div>
+                  <label>Jumlah Penduduk (jiwa) *</label>
+                  <input type="number" min="0" name="penduduk" id="disPenduduk" required placeholder="0" />
+                </div>
+                <div>
+                  <label>Luas Wilayah (km²) *</label>
+                  <input type="number" min="0" step="any" name="luas_km2" id="disLuas" required placeholder="0" />
+                </div>
+                <div class="full-col">
+                  <label>Kepadatan Otomatis (jiwa/km²)</label>
+                  <input type="text" id="disKepadatanPreview" readonly placeholder="0,00 jiwa/km²" />
+                </div>
+                <div class="full-col">
+                  <label>Keterangan Profil Distrik</label>
+                  <input type="text" name="keterangan" id="disKet" placeholder="Deskripsi singkat distrik" />
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-orange" id="btnSimpanDis">Simpan Distrik</button>
+                <button type="button" class="btn btn-gray" id="btnResetDis">Reset</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-box">
+            <div class="toolbar-row">
+              <input type="text" id="cariDistrikAdmin" placeholder="Cari nama distrik atau keterangan..." style="flex: 1; min-width: 180px" />
+              <button type="button" class="btn btn-ok" id="btnSinkronSemuaDistrik">Simpan Semua ke Database</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Distrik</th>
+                  <th>Penduduk</th>
+                  <th>Luas (km²)</th>
+                  <th>Kepadatan</th>
+                  <th>Keterangan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyDistrik"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- VERIFIKASI USULAN MASYARAKAT -->
+      <div class="card crud-section hidden-section" id="sec-usulan">
+        <h2>Usulan Lokasi Fasilitas dari Masyarakat</h2>
+        <p class="hint-inline">Setujui usulan warga untuk langsung menerbitkannya menjadi titik fasilitas aktif di peta, atau tolak jika tidak sesuai.</p>
+        <div class="table-box">
+          <table>
+            <thead>
+              <tr>
+                <th>Pengusul</th>
+                <th>Fasilitas</th>
+                <th>Distrik</th>
+                <th>Koordinat</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyUsulan"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- MANAJEMEN PENGGUNA -->
+      <div class="card crud-section hidden-section" id="sec-user">
+        <h2>Manajemen Pengguna</h2>
+        <p class="hint-inline">Ubah peran akun (admin / masyarakat). Tombol Hapus hanya menghapus profil di Firestore; akun login tetap ada di Firebase Authentication.</p>
+        <div class="table-box">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>Email</th>
+                <th>Peran</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyUser"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module">
+      import { auth, db, getUserProfile, onAuthStateChanged, signOut, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where } from "./js/firebase-config.js";
+
+      const authGuardOverlay = document.getElementById("authGuardOverlay");
+      const authGuardBox = document.getElementById("authGuardBox");
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // Data rujukan seluruh distrik Merauke agar semua distrik terisi otomatis secara normal
+      const REFERENSI_DISTRIK_MERAUKE = {
+        animha: { penduduk: 4820, luas_km2: 1840.25 },
+        eliki: { penduduk: 2150, luas_km2: 1925.4 },
+        elikobel: { penduduk: 4380, luas_km2: 1760.5 },
+        ilwayab: { penduduk: 1920, luas_km2: 2840.75 },
+        jagebob: { penduduk: 8847, luas_km2: 1715.44 },
+        kaptel: { penduduk: 1980, luas_km2: 2450.1 },
+        kurik: { penduduk: 14620, luas_km2: 985.6 },
+        malind: { penduduk: 11240, luas_km2: 670.8 },
+        merauke: { penduduk: 108450, luas_km2: 1185.3 },
+        muyu: { penduduk: 3240, luas_km2: 2110.5 },
+        naukenjerai: { penduduk: 2390, luas_km2: 940.75 },
+        noggait: { penduduk: 1850, luas_km2: 2680.0 },
+        okaba: { penduduk: 5120, luas_km2: 2340.15 },
+        semangga: { penduduk: 16890, luas_km2: 342.9 },
+        sota: { penduduk: 3680, luas_km2: 2890.4 },
+        tabonji: { penduduk: 4910, luas_km2: 4780.2 },
+        "tanah miring": { penduduk: 21340, luas_km2: 1520.65 },
+        tubang: { penduduk: 2780, luas_km2: 2190.3 },
+        ulilin: { penduduk: 11450, luas_km2: 5120.85 },
+        wajap: { penduduk: 2460, luas_km2: 1640.0 },
+      };
+
+      function normalisasiKey(nama) {
+        return String(nama || "")
+          .replace(/^distrik\s+/i, "")
+          .trim()
+          .toLowerCase();
+      }
+
+      function parseAngkaPositif(val) {
+        if (val === null || val === undefined || val === "") return null;
+        const n = Number(val);
+        return Number.isFinite(n) && n > 0 ? n : null;
+      }
+
+      function hitungKepadatan(penduduk, luasKm2) {
+        const p = parseAngkaPositif(penduduk);
+        const l = parseAngkaPositif(luasKm2);
+        if (!p || !l) return 0;
+        return Number((p / l).toFixed(2));
+      }
+
+      function lengkapiDataDistrik(namaDistrik, dbDoc = null, geoProps = null) {
+        const key = normalisasiKey(namaDistrik);
+        const ref = REFERENSI_DISTRIK_MERAUKE[key] || { penduduk: 4500, luas_km2: 1650.0 };
+
+        const penduduk = parseAngkaPositif(dbDoc?.penduduk) ?? parseAngkaPositif(geoProps?.Penduduk) ?? parseAngkaPositif(geoProps?.penduduk) ?? ref.penduduk;
+
+        const luas_km2 = parseAngkaPositif(dbDoc?.luas_km2) ?? parseAngkaPositif(geoProps?.Luas) ?? parseAngkaPositif(geoProps?.luas) ?? ref.luas_km2;
+
+        const kepadatan = hitungKepadatan(penduduk, luas_km2);
+        const keterangan = (dbDoc?.keterangan && String(dbDoc.keterangan).trim()) || `Distrik ${namaDistrik}`;
+
+        return {
+          id: dbDoc?.id || "",
+          nama_distrik: namaDistrik,
+          penduduk,
+          luas_km2,
+          kepadatan,
+          keterangan,
+        };
+      }
+
+      function updatePreviewKepadatanForm() {
+        const p = document.getElementById("disPenduduk").value;
+        const l = document.getElementById("disLuas").value;
+        const kep = hitungKepadatan(p, l);
+        document.getElementById("disKepadatanPreview").value = `${kep.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jiwa/km²`;
+      }
+
+      document.getElementById("disPenduduk").addEventListener("input", updatePreviewKepadatanForm);
+      document.getElementById("disLuas").addEventListener("input", updatePreviewKepadatanForm);
+
+      // ==================== AUTH GUARD ====================
+      onAuthStateChanged(auth, async (firebaseUser) => {
+        if (!firebaseUser) {
+          window.location.href = "login.html?redirect=admin.html";
+          return;
+        }
+        const profile = await getUserProfile(firebaseUser.uid);
+        if (!profile || profile.role !== "admin") {
+          authGuardBox.innerHTML = `
+          <h2>Akses Khusus Admin</h2>
+          <p>Akun Anda (<strong>${escapeHtml(profile?.role || "masyarakat")}</strong>) tidak memiliki hak akses ke halaman CRUD administrator.</p>
+          <a href="index.html">Kembali ke Peta Informasi Distrik</a>
+          <a href="#" id="btnDenyLogout" style="background:#4b5563;margin-left:6px;">Logout</a>
+        `;
+          document.getElementById("btnDenyLogout").addEventListener("click", async (e) => {
+            e.preventDefault();
+            await signOut(auth);
+            window.location.href = "index.html";
+          });
+          return;
+        }
+
+        document.getElementById("adminNamaHeader").textContent = profile.nama_lengkap || firebaseUser.email;
+        authGuardOverlay.classList.add("hidden");
+        await muatGeojsonDanDataAdmin();
+      });
+
+      document.getElementById("btnLogoutAdmin").addEventListener("click", async () => {
+        await signOut(auth);
+        window.location.href = "index.html";
+      });
+
+      // ==================== TABS ====================
+      function aktifkanTab(targetId) {
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.target === targetId);
+        });
+        document.querySelectorAll(".crud-section").forEach((sec) => {
+          sec.classList.toggle("hidden-section", sec.id !== targetId);
+        });
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => aktifkanTab(btn.dataset.target));
+      });
+
+      // ==================== GEOJSON CENTROID & NAMA DISTRIK ====================
+      const centroidDistrik = {};
+      const geojsonPropsByDistrik = {};
+      let daftarNamaDistrikGeo = [];
+      const selectFasDistrik = document.getElementById("fasDistrik");
+      const inputLat = document.getElementById("fasLat");
+      const inputLng = document.getElementById("fasLng");
+
+      async function muatGeojsonDanDataAdmin() {
+        try {
+          const res = await fetch("distrik_merauke.geojson");
+          const geo = await res.json();
+          const tempLayer = L.geoJSON(geo);
+          const namaUnik = new Set();
+
+          tempLayer.eachLayer((layer) => {
+            const props = layer.feature?.properties || {};
+            const nama = props.WADMKC || props.NAMOBJ;
+            if (!nama) return;
+            namaUnik.add(nama);
+            geojsonPropsByDistrik[nama] = props;
+
+            if (layer.getBounds && layer.getBounds().isValid()) {
+              const center = layer.getBounds().getCenter();
+              centroidDistrik[nama] = {
+                lat: Number(center.lat.toFixed(6)),
+                lng: Number(center.lng.toFixed(6)),
+              };
+            }
+          });
+
+          daftarNamaDistrikGeo = [...namaUnik].sort((a, b) => a.localeCompare(b, "id"));
+        } catch (err) {
+          console.error("Gagal membaca GeoJSON:", err);
+        }
+
+        await muatSemuaDataAdmin();
+      }
+
+      function isiKoordinatOtomatis(namaDistrik, force = false) {
+        const titik = centroidDistrik[namaDistrik];
+        if (!titik) return;
+
+        const isEditMode = document.getElementById("fasId").value.trim() !== "";
+        if (isEditMode && !force) return;
+
+        const offsetLat = (Math.random() - 0.5) * 0.02;
+        const offsetLng = (Math.random() - 0.5) * 0.02;
+
+        inputLat.value = (titik.lat + offsetLat).toFixed(6);
+        inputLng.value = (titik.lng + offsetLng).toFixed(6);
+      }
+
+      selectFasDistrik.addEventListener("change", (e) => {
+        if (e.target.value) {
+          isiKoordinatOtomatis(e.target.value, true);
+        }
+      });
+
+      // ==================== STATE & RENDER TABEL ====================
+      let fasilitasList = [];
+      let distrikList = [];
+      let usulanList = [];
+
+      function fasilitasTerfilter() {
+        const q = (document.getElementById("cariFasAdmin")?.value || "").trim().toLowerCase();
+        if (!q) return fasilitasList;
+        return fasilitasList.filter((f) =>
+          [f.nama_fasilitas, f.kategori, f.nama_distrik, f.alamat, f.keterangan].some((v) =>
+            String(v || "")
+              .toLowerCase()
+              .includes(q),
+          ),
+        );
+      }
+
+      document.getElementById("cariFasAdmin").addEventListener("input", renderTabelFasilitas);
+      document.getElementById("cariDistrikAdmin").addEventListener("input", renderTabelDistrik);
+
+      async function muatSemuaDataAdmin() {
+        const [disSnap, fasSnap, usuSnap] = await Promise.all([getDocs(collection(db, "distrik")), getDocs(collection(db, "fasilitas")), getDocs(collection(db, "usulan_fasilitas"))]);
+
+        const dbByKey = new Map();
+        disSnap.forEach((d) => {
+          const data = { id: d.id, ...d.data() };
+          const key = normalisasiKey(data.nama_distrik);
+          if (key) dbByKey.set(key, data);
+        });
+
+        const semuaNama = new Map();
+        daftarNamaDistrikGeo.forEach((n) => semuaNama.set(normalisasiKey(n), n));
+        Object.keys(REFERENSI_DISTRIK_MERAUKE).forEach((k) => {
+          if (!semuaNama.has(k)) {
+            const judul = k.replace(/\b\w/g, (c) => c.toUpperCase());
+            semuaNama.set(k, judul);
+          }
+        });
+        dbByKey.forEach((val, k) => {
+          if (!semuaNama.has(k)) {
+            semuaNama.set(k, val.nama_distrik);
+          }
+        });
+
+        distrikList = [...semuaNama.entries()]
+          .map(([key, nama]) => {
+            const dbDoc = dbByKey.get(key) || null;
+            const namaFinal = dbDoc?.nama_distrik || nama;
+            return lengkapiDataDistrik(namaFinal, dbDoc, geojsonPropsByDistrik[namaFinal] || null);
+          })
+          .sort((a, b) => a.nama_distrik.localeCompare(b.nama_distrik, "id"));
+
+        fasilitasList = fasSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+        usulanList = usuSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+
+        const pendingCount = usulanList.filter((u) => (u.status || "pending") === "pending").length;
+
+        document.getElementById("statTotalFasilitas").textContent = fasilitasList.length;
+        document.getElementById("statTotalDistrik").textContent = distrikList.length;
+        document.getElementById("statPendingUsulan").textContent = pendingCount;
+        document.getElementById("tabBtnUsulan").textContent = `Usulan Masyarakat (${pendingCount})`;
+
+        const existingValues = new Set([...selectFasDistrik.options].map((o) => o.value));
+        distrikList.forEach((d) => {
+          if (d.nama_distrik && !existingValues.has(d.nama_distrik)) {
+            const opt = document.createElement("option");
+            opt.value = d.nama_distrik;
+            opt.textContent = d.nama_distrik;
+            selectFasDistrik.appendChild(opt);
+          }
+        });
+
+        renderTabelFasilitas();
+        renderTabelDistrik();
+        renderTabelUsulan();
+        try {
+          await muatUser();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function renderTabelFasilitas() {
+        const tbody = document.getElementById("tbodyFasilitas");
+        tbody.innerHTML = fasilitasTerfilter()
+          .map(
+            (f) => `
+        <tr>
+          <td><strong>${escapeHtml(f.nama_fasilitas)}</strong></td>
+          <td>${escapeHtml(f.kategori)}</td>
+          <td>${escapeHtml(f.nama_distrik)}</td>
+          <td>${escapeHtml(f.latitude)}, ${escapeHtml(f.longitude)}</td>
+          <td>${escapeHtml(f.alamat || "-")}</td>
+          <td>
+            <div class="aksi-group">
+              <button type="button" class="btn btn-warn btn-sm" data-edit-fas="${f.id}">Edit</button>
+              <button type="button" class="btn btn-danger btn-sm" data-hapus-fas="${f.id}">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        tbody.querySelectorAll("[data-edit-fas]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = fasilitasList.find((x) => x.id === btn.dataset.editFas);
+            if (item) isiEditFas(item);
+          });
+        });
+
+        tbody.querySelectorAll("[data-hapus-fas]").forEach((btn) => {
+          btn.addEventListener("click", () => hapusFas(btn.dataset.hapusFas));
+        });
+      }
+
+      function renderTabelDistrik() {
+        const tbody = document.getElementById("tbodyDistrik");
+        const cari = (document.getElementById("cariDistrikAdmin").value || "").trim().toLowerCase();
+
+        const filtered = distrikList.filter(
+          (d) =>
+            !cari ||
+            String(d.nama_distrik || "")
+              .toLowerCase()
+              .includes(cari) ||
+            String(d.keterangan || "")
+              .toLowerCase()
+              .includes(cari),
+        );
+
+        tbody.innerHTML = filtered
+          .map((d, idx) => {
+            const kep = hitungKepadatan(d.penduduk, d.luas_km2);
+            return `
+          <tr>
+            <td><strong>${escapeHtml(d.nama_distrik)}</strong></td>
+            <td>${Number(d.penduduk || 0).toLocaleString("id-ID")}</td>
+            <td>${Number(d.luas_km2 || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td>${kep.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jiwa/km²</td>
+            <td>${escapeHtml(d.keterangan || "-")}</td>
+            <td>
+              <div class="aksi-group">
+                <button type="button" class="btn btn-warn btn-sm" data-edit-dis="${idx}">Edit</button>
+                ${d.id ? `<button type="button" class="btn btn-danger btn-sm" data-hapus-dis="${d.id}">Hapus</button>` : ""}
+              </div>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+
+        tbody.querySelectorAll("[data-edit-dis]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = filtered[Number(btn.dataset.editDis)];
+            if (item) isiEditDis(item);
+          });
+        });
+
+        tbody.querySelectorAll("[data-hapus-dis]").forEach((btn) => {
+          btn.addEventListener("click", () => hapusDis(btn.dataset.hapusDis));
+        });
+      }
+
+      function renderTabelUsulan() {
+        const tbody = document.getElementById("tbodyUsulan");
+        tbody.innerHTML = usulanList
+          .map((u) => {
+            const st = u.status || "pending";
+            return `
+          <tr>
+            <td>${escapeHtml(u.nama_pengusul)}</td>
+            <td><strong>${escapeHtml(u.nama_fasilitas)}</strong> (${escapeHtml(u.kategori)})</td>
+            <td>${escapeHtml(u.nama_distrik)}</td>
+            <td>${escapeHtml(u.latitude)}, ${escapeHtml(u.longitude)}</td>
+            <td><span class="badge ${escapeHtml(st)}">${escapeHtml(st)}</span></td>
+            <td>
+              <div class="aksi-group">
+                ${
+                  st === "pending"
+                    ? `
+                  <button type="button" class="btn btn-ok btn-sm" data-setujui-usu="${u.id}">Setujui &amp; Publish</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-tolak-usu="${u.id}">Tolak</button>
+                `
+                    : ""
+                }
+                <button type="button" class="btn btn-gray btn-sm" data-hapus-usu="${u.id}">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+
+        tbody.querySelectorAll("[data-setujui-usu]").forEach((btn) => {
+          btn.addEventListener("click", () => aksiUsulan("setujui", btn.dataset.setujuiUsu));
+        });
+        tbody.querySelectorAll("[data-tolak-usu]").forEach((btn) => {
+          btn.addEventListener("click", () => aksiUsulan("tolak", btn.dataset.tolakUsu));
+        });
+        tbody.querySelectorAll("[data-hapus-usu]").forEach((btn) => {
+          btn.addEventListener("click", () => hapusUsulan(btn.dataset.hapusUsu));
+        });
+      }
+
+      // ==================== CRUD FASILITAS ====================
+      function resetFasForm() {
+        document.getElementById("formFasilitasAdmin").reset();
+        document.getElementById("fasId").value = "";
+        document.getElementById("judulFormFas").textContent = "Form Tambah / Edit Fasilitas";
+      }
+      document.getElementById("btnResetFas").addEventListener("click", resetFasForm);
+
+      function isiEditFas(f) {
+        aktifkanTab("sec-fasilitas");
+        document.getElementById("fasId").value = f.id;
+        document.getElementById("fasNama").value = f.nama_fasilitas;
+        const selK = document.getElementById("fasKategori");
+        if (f.kategori && ![...selK.options].some((o) => o.value === f.kategori)) {
+          const ok = document.createElement("option");
+          ok.value = ok.textContent = f.kategori;
+          selK.appendChild(ok);
+        }
+        selK.value = f.kategori;
+        document.getElementById("fasTelp").value = f.telepon || "";
+        document.getElementById("fasJam").value = f.jam_operasional || "";
+
+        const sel = document.getElementById("fasDistrik");
+        if (![...sel.options].some((o) => o.value === f.nama_distrik)) {
+          const opt = document.createElement("option");
+          opt.value = f.nama_distrik;
+          opt.textContent = f.nama_distrik;
+          sel.appendChild(opt);
+        }
+        sel.value = f.nama_distrik;
+
+        document.getElementById("fasLat").value = f.latitude;
+        document.getElementById("fasLng").value = f.longitude;
+        document.getElementById("fasAlamat").value = f.alamat || "";
+        document.getElementById("fasKet").value = f.keterangan || "";
+        document.getElementById("judulFormFas").textContent = `Edit Fasilitas: ${f.nama_fasilitas}`;
+        document.getElementById("sec-fasilitas").scrollIntoView({ behavior: "smooth" });
+      }
+
+      async function hapusFas(id) {
+        if (!confirm("Hapus fasilitas ini?")) return;
+        try {
+          await deleteDoc(doc(db, "fasilitas", id));
+          alert("Fasilitas berhasil dihapus.");
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal menghapus data: " + (err.message || err.code));
+        }
+      }
+
+      document.getElementById("formFasilitasAdmin").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("btnSimpanFas");
+        btn.disabled = true;
+
+        try {
+          const id = document.getElementById("fasId").value.trim();
+          const nama_fasilitas = document.getElementById("fasNama").value.trim();
+          const kategori = document.getElementById("fasKategori").value.trim();
+          const nama_distrik = document.getElementById("fasDistrik").value.trim();
+          const latitude = Number(document.getElementById("fasLat").value);
+          const longitude = Number(document.getElementById("fasLng").value);
+          const alamat = document.getElementById("fasAlamat").value.trim();
+          const keterangan = document.getElementById("fasKet").value.trim();
+          const telepon = document.getElementById("fasTelp").value.trim();
+          const jam_operasional = document.getElementById("fasJam").value.trim();
+
+          if (!nama_fasilitas || !kategori || !nama_distrik || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            alert("Nama, kategori, distrik, dan koordinat wajib diisi.");
+            return;
+          }
+
+          // Pastikan distrik tercatat dengan nilai otomatis yang lengkap bila belum ada di Firestore
+          const disQ = await getDocs(query(collection(db, "distrik"), where("nama_distrik", "==", nama_distrik)));
+          if (disQ.empty) {
+            const lengkap = lengkapiDataDistrik(nama_distrik, null, geojsonPropsByDistrik[nama_distrik] || null);
+            await addDoc(collection(db, "distrik"), {
+              nama_distrik: lengkap.nama_distrik,
+              penduduk: lengkap.penduduk,
+              luas_km2: lengkap.luas_km2,
+              kepadatan: lengkap.kepadatan,
+              keterangan: lengkap.keterangan,
+            });
+          }
+
+          const payload = {
+            nama_fasilitas,
+            kategori,
+            nama_distrik,
+            latitude,
+            longitude,
+            alamat,
+            keterangan,
+            telepon,
+            jam_operasional,
+          };
+
+          if (id) {
+            await updateDoc(doc(db, "fasilitas", id), payload);
+          } else {
+            payload.created_at = new Date().toISOString();
+            await addDoc(collection(db, "fasilitas"), payload);
+          }
+
+          alert("Data fasilitas berhasil disimpan.");
+          resetFasForm();
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal menyimpan data: " + (err.message || err.code));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById("btnExportFas").addEventListener("click", () => {
+        const rows = fasilitasTerfilter();
+        const headers = ["nama_fasilitas", "kategori", "nama_distrik", "latitude", "longitude", "alamat", "keterangan", "telepon", "jam_operasional"];
+        const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "fasilitas_merauke.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // ==================== CRUD DISTRIK ====================
+      function resetDisForm() {
+        document.getElementById("formDistrikAdmin").reset();
+        document.getElementById("disId").value = "";
+        document.getElementById("judulFormDis").textContent = "Form Tambah / Edit Distrik";
+        updatePreviewKepadatanForm();
+      }
+      document.getElementById("btnResetDis").addEventListener("click", resetDisForm);
+
+      function isiEditDis(d) {
+        aktifkanTab("sec-distrik");
+        document.getElementById("disId").value = d.id || "";
+        document.getElementById("disNama").value = d.nama_distrik || "";
+        document.getElementById("disPenduduk").value = d.penduduk ?? 0;
+        document.getElementById("disLuas").value = d.luas_km2 ?? 0;
+        document.getElementById("disKet").value = d.keterangan || "";
+        document.getElementById("judulFormDis").textContent = `Edit Distrik: ${d.nama_distrik}`;
+        updatePreviewKepadatanForm();
+        document.getElementById("sec-distrik").scrollIntoView({ behavior: "smooth" });
+      }
+
+      async function hapusDis(id) {
+        if (!id) return;
+        if (!confirm("Hapus data distrik ini dari Firestore?")) return;
+        try {
+          await deleteDoc(doc(db, "distrik", id));
+          alert("Data distrik dihapus.");
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal menghapus distrik: " + (err.message || err.code));
+        }
+      }
+
+      document.getElementById("formDistrikAdmin").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("btnSimpanDis");
+        btn.disabled = true;
+
+        try {
+          let id = document.getElementById("disId").value.trim();
+          const nama_distrik = document.getElementById("disNama").value.trim();
+          const penduduk = Number(document.getElementById("disPenduduk").value);
+          const luas_km2 = Number(document.getElementById("disLuas").value);
+          const kepadatan = hitungKepadatan(penduduk, luas_km2);
+          const keterangan = document.getElementById("disKet").value.trim() || `Distrik ${nama_distrik}`;
+
+          if (!nama_distrik || !Number.isFinite(penduduk) || !Number.isFinite(luas_km2)) {
+            alert("Nama distrik, jumlah penduduk, dan luas wilayah wajib diisi dengan angka valid.");
+            return;
+          }
+
+          if (!id) {
+            const existingQ = await getDocs(query(collection(db, "distrik"), where("nama_distrik", "==", nama_distrik)));
+            if (!existingQ.empty) {
+              id = existingQ.docs[0].id;
+            }
+          }
+
+          const payload = {
+            nama_distrik,
+            penduduk,
+            luas_km2,
+            kepadatan,
+            keterangan,
+          };
+
+          if (id) {
+            await updateDoc(doc(db, "distrik", id), payload);
+          } else {
+            await addDoc(collection(db, "distrik"), payload);
+          }
+
+          alert("Data distrik berhasil disimpan.");
+          resetDisForm();
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal menyimpan data distrik: " + (err.message || err.code));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById("btnSinkronSemuaDistrik").addEventListener("click", async () => {
+        if (!confirm("Simpan seluruh data distrik yang tampil ke koleksi Firestore 'distrik'?")) return;
+        const btn = document.getElementById("btnSinkronSemuaDistrik");
+        btn.disabled = true;
+        try {
+          for (const d of distrikList) {
+            const kep = hitungKepadatan(d.penduduk, d.luas_km2);
+            const payload = {
+              nama_distrik: d.nama_distrik,
+              penduduk: Number(d.penduduk || 0),
+              luas_km2: Number(d.luas_km2 || 0),
+              kepadatan: kep,
+              keterangan: d.keterangan || `Distrik ${d.nama_distrik}`,
+            };
+            if (d.id) {
+              await updateDoc(doc(db, "distrik", d.id), payload);
+            } else {
+              await addDoc(collection(db, "distrik"), payload);
+            }
+          }
+          alert("Seluruh distrik berhasil disimpan ke database.");
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal menyinkronkan distrik: " + (err.message || err.code));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // ==================== VERIFIKASI USULAN ====================
+      async function aksiUsulan(aksi, id) {
+        try {
+          const uRef = doc(db, "usulan_fasilitas", id);
+          if (aksi === "setujui") {
+            const uSnap = await getDoc(uRef);
+            if (uSnap.exists()) {
+              const u = uSnap.data();
+
+              const disQ = await getDocs(query(collection(db, "distrik"), where("nama_distrik", "==", u.nama_distrik)));
+              if (disQ.empty) {
+                const lengkap = lengkapiDataDistrik(u.nama_distrik, null, geojsonPropsByDistrik[u.nama_distrik] || null);
+                await addDoc(collection(db, "distrik"), {
+                  nama_distrik: lengkap.nama_distrik,
+                  penduduk: lengkap.penduduk,
+                  luas_km2: lengkap.luas_km2,
+                  kepadatan: lengkap.kepadatan,
+                  keterangan: lengkap.keterangan,
+                });
+              }
+
+              await addDoc(collection(db, "fasilitas"), {
+                nama_fasilitas: u.nama_fasilitas,
+                kategori: u.kategori,
+                nama_distrik: u.nama_distrik,
+                latitude: Number(u.latitude),
+                longitude: Number(u.longitude),
+                alamat: u.alamat || "",
+                keterangan: u.keterangan || "",
+                telepon: u.telepon || "",
+                jam_operasional: u.jam_operasional || "",
+                created_at: new Date().toISOString(),
+              });
+
+              await updateDoc(uRef, { status: "disetujui" });
+              alert("Usulan disetujui dan diterbitkan ke data fasilitas.");
+            }
+          } else if (aksi === "tolak") {
+            await updateDoc(uRef, { status: "ditolak" });
+            alert("Usulan ditolak.");
+          }
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal memproses usulan: " + (err.message || err.code));
+        }
+      }
+
+      async function hapusUsulan(id) {
+        if (!confirm("Hapus usulan ini?")) return;
+        try {
+          await deleteDoc(doc(db, "usulan_fasilitas", id));
+          alert("Usulan berhasil dihapus.");
+          await muatSemuaDataAdmin();
+        } catch (err) {
+          alert("Gagal menghapus usulan: " + (err.message || err.code));
+        }
+      }
+
+      // ==================== MANAJEMEN PENGGUNA ====================
+      async function muatUser() {
+        const tbody = document.getElementById("tbodyUser");
+        const snap = await getDocs(collection(db, "users"));
+        const users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        tbody.innerHTML = users
+          .map(
+            (u) => `
+        <tr>
+          <td>${escapeHtml(u.nama_lengkap || "-")}</td>
+          <td>${escapeHtml(u.email || "-")}</td>
+          <td>
+            <select data-role-user="${u.id}">
+              <option value="masyarakat" ${(u.role || "masyarakat") === "masyarakat" ? "selected" : ""}>masyarakat</option>
+              <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
+            </select>
+          </td>
+          <td>
+            <div class="aksi-group">
+              <button type="button" class="btn btn-ok btn-sm" data-simpan-role="${u.id}">Simpan Peran</button>
+              <button type="button" class="btn btn-danger btn-sm" data-hapus-user="${u.id}">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        tbody.querySelectorAll("[data-simpan-role]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const uid = btn.dataset.simpanRole;
+            const sel = tbody.querySelector(`[data-role-user="${uid}"]`);
+            await updateDoc(doc(db, "users", uid), { role: sel.value });
+            alert("Peran pengguna diperbarui.");
+          });
+        });
+
+        tbody.querySelectorAll("[data-hapus-user]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("Hapus profil pengguna ini dari Firestore?")) return;
+            await deleteDoc(doc(db, "users", btn.dataset.hapusUser));
+            await muatUser();
+          });
+        });
+      }
+    </script>
+  </body>
+</html>

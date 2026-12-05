@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - WebGIS Distrik Kabupaten Merauke</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 12px 30px rgba(234, 88, 12, 0.14);
+      border-top: 5px solid #ea580c;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; color: #1f2937; }
+    p.sub { margin: 0 0 18px; font-size: 13px; color: #6b7280; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      padding: 8px 10px;
+      border: 1px solid #fdba74;
+      background: #fff7ed;
+      color: #9a3412;
+      font-weight: 600;
+      font-size: 13px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #ea580c;
+      color: #ffffff;
+      border-color: #ea580c;
+    }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #374151; }
+    input {
+      width: 100%; padding: 10px 12px; border: 1px solid #d1d5db;
+      border-radius: 8px; font-size: 14px;
+    }
+    input:focus { outline: none; border-color: #ea580c; }
+    .btn {
+      width: 100%; padding: 10px 14px; border: none; border-radius: 8px;
+      background: #ea580c; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn:hover { background: #c2410c; }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .alert {
+      background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+      padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .info-box {
+      margin-top: 14px; padding: 10px 12px; border-radius: 8px;
+      background: #fff7ed; border: 1px dashed #fdba74; font-size: 12px; color: #7c2d12;
+      line-height: 1.45;
+    }
+    .back-link { display: inline-block; margin-top: 14px; font-size: 13px; color: #ea580c; text-decoration: none; font-weight: 600; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Masuk WebGIS Merauke</h1>
+    <p class="sub">Sistem Informasi Distrik &amp; Fasilitas Kabupaten Merauke</p>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabLogin">Masuk Akun</button>
+      <button type="button" class="tab-btn" id="tabRegister">Daftar Masyarakat</button>
+    </div>
+
+    <div class="alert" id="alertBox"></div>
+
+    <!-- FORM LOGIN -->
+    <form id="formLogin">
+      <div class="form-group">
+        <label for="emailLogin">Email</label>
+        <input type="email" id="emailLogin" required placeholder="admin@merauke.go.id" />
+      </div>
+      <div class="form-group">
+        <label for="passLogin">Password</label>
+        <input type="password" id="passLogin" required placeholder="Masukkan password" />
+      </div>
+      <button type="submit" class="btn" id="btnSubmitLogin">Masuk</button>
+    </form>
+
+    <!-- FORM REGISTER MASYARAKAT -->
+    <form id="formRegister" class="hidden">
+      <div class="form-group">
+        <label for="namaReg">Nama Lengkap</label>
+        <input type="text" id="namaReg" required placeholder="Nama lengkap Anda" />
+      </div>
+      <div class="form-group">
+        <label for="emailReg">Email</label>
+        <input type="email" id="emailReg" required placeholder="nama@email.com" />
+      </div>
+      <div class="form-group">
+        <label for="passReg">Password (min. 6 karakter)</label>
+        <input type="password" id="passReg" minlength="6" required placeholder="Buat password" />
+      </div>
+      <button type="submit" class="btn" id="btnSubmitReg">Daftar &amp; Masuk</button>
+    </form>
+
+    <div class="info-box">
+      <strong>Catatan Akun Admin:</strong> Buat akun admin melalui Firebase Authentication, lalu set field <code>role: "admin"</code> pada dokumen <code>users/{uid}</code> di Cloud Firestore.
+    </div>
+
+    <a class="back-link" href="index.html">← Kembali ke Halaman Peta Publik</a>
+  </div>
+
+  <script type="module">
+    import {
+      auth,
+      db,
+      isFirebaseConfigured,
+      getUserProfile,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      doc,
+      setDoc
+    } from "./js/firebase-config.js";
+
+    const params = new URLSearchParams(window.location.search);
+    const redirectTarget = params.get("redirect") === "admin.html" ? "admin.html" : "index.html";
+
+    const alertBox = document.getElementById("alertBox");
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const formLogin = document.getElementById("formLogin");
+    const formRegister = document.getElementById("formRegister");
+
+    function showError(msg) {
+      alertBox.textContent = msg;
+      alertBox.classList.add("show");
+    }
+
+    function clearError() {
+      alertBox.textContent = "";
+      alertBox.classList.remove("show");
+    }
+
+    if (!isFirebaseConfigured) {
+      showError("Konfigurasi Firebase di js/firebase-config.js belum diisi. Silakan isi config project Firebase Anda terlebih dahulu.");
+    }
+
+    tabLogin.addEventListener("click", () => {
+      clearError();
+      tabLogin.classList.add("active");
+      tabRegister.classList.remove("active");
+      formLogin.classList.remove("hidden");
+      formRegister.classList.add("hidden");
+    });
+
+    tabRegister.addEventListener("click", () => {
+      clearError();
+      tabRegister.classList.add("active");
+      tabLogin.classList.remove("active");
+      formRegister.classList.remove("hidden");
+      formLogin.classList.add("hidden");
+    });
+
+    formLogin.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const btn = document.getElementById("btnSubmitLogin");
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+
+      try {
+        const email = document.getElementById("emailLogin").value.trim();
+        const password = document.getElementById("passLogin").value;
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const profile = await getUserProfile(cred.user.uid);
+        const role = profile?.role || "masyarakat";
+
+        if (role === "admin") {
+          window.location.href = redirectTarget;
+        } else {
+          window.location.href = "index.html";
+        }
+      } catch (err) {
+        showError("Email atau password tidak sesuai, atau akun belum terdaftar. (" + err.code + ")");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Masuk";
+      }
+    });
+
+    formRegister.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const btn = document.getElementById("btnSubmitReg");
+      btn.disabled = true;
+      btn.textContent = "Mendaftarkan...";
+
+      try {
+        const nama = document.getElementById("namaReg").value.trim();
+        const email = document.getElementById("emailReg").value.trim();
+        const password = document.getElementById("passReg").value;
+
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await setDoc(doc(db, "users", cred.user.uid), {
+          email,
+          nama_lengkap: nama,
+          role: "masyarakat",
+          created_at: new Date().toISOString()
+        });
+
+        window.location.href = "index.html";
+      } catch (err) {
+        showError("Gagal mendaftar akun: " + (err.message || err.code));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Daftar & Masuk";
+      }
+    });
+  </script>
+</body>
+</html>
